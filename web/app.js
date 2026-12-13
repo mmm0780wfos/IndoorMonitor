@@ -12,7 +12,7 @@ async function api(path, body){
   const options={headers,cache:'no-store',signal:AbortSignal.timeout(5000)};
   if(body!==undefined){headers['Content-Type']='application/json';options.method='POST';options.body=JSON.stringify(body);}
   const response=await fetch('/api/'+path,options);
-  if(!response.ok){let message='The local service is unavailable.';try{message=(await response.json()).error||message;}catch{}throw new Error(message);}
+  if(!response.ok){if(response.status===401 && token && token===IndoorPairing.token()){IndoorPairing.clear();token='';}let message='The local service is unavailable.';try{message=(await response.json()).error||message;}catch{}throw new Error(message);}
   return response;
 }
 function render(){
@@ -90,17 +90,24 @@ function drawChart(){
   chart.append(svg('path',{d,class:'trend'}));const last=valid.at(-1);chart.append(svg('circle',{cx:x(last.time),cy:y(last[metric]),r:3,class:'point'}));
 }
 async function poll(){try{snapshot=await(await api('status')).json();if(snapshot.source!=='sensor')throw new Error('Start the USB sensor service.');receivedAt=Date.now();connectionError='';}catch(error){snapshot=null;connectionError=error.message;}render();}
-async function history(){
+async function loadRecordings(){
   const list=$('session-list');list.replaceChildren(el('p','muted','Loading recordings…'));
   try{const sessions=await(await api('sessions')).json();if(!sessions.length){list.replaceChildren(el('div','empty-state','No recordings yet. Start one from Overview.'));return;}
     list.replaceChildren(...sessions.map(s=>{const row=el('article','session-row'),info=el('div');info.append(el('h2','',s.room),el('p','',`${s.kind==='demo'?'DEMO · ':''}${new Date(s.started_at).toLocaleString()} · ${s.kind} · ${s.completed?Math.round(s.duration_s/60)+' min':'In progress / incomplete'}`));const button=el('button','secondary','Download CSV');button.setAttribute('aria-label','Download '+s.room+' recording as CSV');button.onclick=async()=>{button.disabled=true;try{const response=await api('sessions/'+encodeURIComponent(s.id)+'/csv'),url=URL.createObjectURL(await response.blob()),a=el('a');a.href=url;a.download=s.id+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){notify(e.message);}finally{button.disabled=false;}};row.append(info,button);return row;}));
   }catch(e){list.replaceChildren(el('p','muted',e.message));}
 }
-document.querySelectorAll('[data-page]').forEach(button=>button.onclick=()=>{document.querySelectorAll('.page').forEach(page=>page.hidden=page.id!==button.dataset.page);document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('selected',b===button);if(b===button)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(button.dataset.page==='history')history();window.scrollTo({top:0});});
+document.querySelectorAll('[data-page]').forEach(button=>button.onclick=()=>{document.querySelectorAll('.page').forEach(page=>page.hidden=page.id!==button.dataset.page);document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('selected',b===button);if(b===button)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(button.dataset.page==='history')loadRecordings();window.scrollTo({top:0});});
 document.querySelectorAll('[data-metric]').forEach(button=>button.onclick=()=>{metric=button.dataset.metric;document.querySelectorAll('[data-metric]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));drawChart();});
-$('time-range').onchange=drawChart;$('refresh-history').onclick=history;
-$('token-form').onsubmit=async e=>{e.preventDefault();token=$('token').value.trim();await poll();notify(snapshot?'Connected to the bridge.':'Connection failed. Check the token and local service.');};
+$('time-range').onchange=drawChart;$('refresh-history').onclick=loadRecordings;
+$('token-form').onsubmit=async e=>{e.preventDefault();IndoorPairing.clear();token=$('token').value.trim();await poll();notify(snapshot?'Connected to the bridge.':'Connection failed. Check the token and local service.');};
 async function recording(path,body){busy=true;render();try{await api(path,body);await poll();notify(path.endsWith('start')?'Recording started.':'Recording saved. Find it in Recordings.');}catch(e){notify(e.message);}finally{busy=false;render();}}
 $('record-form').onsubmit=e=>{e.preventDefault();recording('sessions/start',{room:$('room').value,kind:$('kind').value});};$('stop-recording').onclick=()=>recording('sessions/finish',{});
 $('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
-render();(async function loop(){await poll();setTimeout(loop,2000);})();setInterval(render,1000);
+render();
+IndoorPairing.mount();
+(async function start(){
+  try { token=await IndoorPairing.initialize(); }
+  catch(error){notify(error.message);}
+  (async function loop(){await poll();setTimeout(loop,2000);})();
+  setInterval(render,1000);
+})();

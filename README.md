@@ -18,8 +18,26 @@ Good requires CO₂ at or below 1,000 ppm, temperature from 20 to 26 °C and hum
 
 The overview includes recent samples and a selectable 15-minute or one-hour chart. Recordings lists saved sessions and exports CSV. Hardware shows a scroll-controlled schematic of the enclosure, OLED, sensor, lens and Uno. The brand artwork is [Indoor.png](Indoor.png).
 
-For access on trusted Wi-Fi, set the environment variable INDOOR_MONITOR_TOKEN to a private random token of at least 16 characters and start the bridge with --host 0.0.0.0. Open the laptop's local IP on port 8765 and enter the token in Settings. Use the loopback default for this laptop alone.
+## Connect a phone by QR
+
+On Windows, double-click `Start Monitor.bat` (Python 3.10+ must be on PATH or available through the Python launcher). It installs the QR dependency on first use if needed and starts the web bridge on COM7. Alternatively:
+
+```powershell
+python -m pip install -r requirements-pairing.txt
+python bridge.py --port COM7 --host 0.0.0.0
+```
+
+1. Open http://localhost:8765 on the laptop.
+2. Click **Connect mobile device**.
+3. Scan the QR code with the phone camera and open the link. Both devices must be on the same accessible trusted Wi-Fi/LAN.
+4. Live readings and recordings are available without typing an IP or token. Refreshing the same tab keeps the paired session; a new tab, expired session or restarted bridge may require another scan.
+
+The QR code is generated locally, expires after 120 seconds, and can be used only once. Each paired browser has a separate credential (valid for 24 hours, in memory on the bridge). Manage or disconnect devices from the laptop's pairing dialog. No master token appears in the QR. To retain manual token access, set INDOOR_MONITOR_TOKEN to a private random token of at least 16 characters before starting the bridge. Otherwise a random master token is generated in memory.
+
+If the wrong network adapter is selected, run `ipconfig` and use the Wi-Fi IPv4 address with `--lan-ip 192.168.1.42` (replace the example). If the phone cannot reach the site, check Windows Firewall for inbound TCP 8765 on the Private network profile, disconnect VPN if necessary, and avoid guest Wi-Fi with client isolation. Do not disable the firewall or forward this port on your router. HTTP on the LAN is not encrypted. Use a trusted private network only. For laptop-only mode, omit --host.
+
+Run only one bridge and close Arduino Serial Monitor or desktop.py before starting it. If COM7 is busy, close the older program rather than starting a second bridge. A second bridge on the same HTTP port fails before opening the serial port.
 
 ## Verify
 
-Run python -m unittest discover -v with NumPy installed for the existing model tests, and node --check web/app.js for the dashboard. Recordings remain under data/.
+Run python -m unittest discover -v with NumPy installed for the existing model tests, and node --check web/app.js and node --check web/pairing.js for the dashboard. Install the QR dependency before running test_pairing.py. Recordings remain under data/.
