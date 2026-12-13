@@ -1,0 +1,19 @@
+name: Smart Pairing checks
+on:
+  push:
+    branches: [feature/smart-pairing, main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy -r requirements-pairing.txt
+      - run: python -m unittest discover -v
+      - run: node --check web/app.js && node --check web/pairing.js
