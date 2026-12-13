@@ -5,7 +5,8 @@
   <meta name="color-scheme" content="dark"><meta name="theme-color" content="#08090b">
   <title>Indoor · Room monitor</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script><script src="/enclosure.js" defer></script>
+  <link rel="stylesheet" href="/pairing.css">
+  <script src="/pairing.js" defer></script><script src="/app.js" defer></script><script src="/enclosure.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -20,7 +21,7 @@
   <div class="sidebar-note">Arduino Uno R3<br><small>SCD41 · USB serial</small></div>
 </aside>
 <main id="main">
-  <header class="topbar"><span id="today"></span><span class="connection-pill" id="connection">Connecting…</span></header>
+  <header class="topbar"><span id="today"></span><div class="pair-topbar"><span class="connection-pill" id="connection">Connecting…</span><button type="button" class="secondary" id="pair-launch" hidden><svg width="16" height="20" viewBox="0 0 16 20" fill="none" aria-hidden="true"><rect x="3" y="1" width="10" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 16h2" stroke="currentColor" stroke-linecap="round"/></svg> Connect mobile device</button></div></header>
   <section id="overview" class="page">
     <div class="page-heading"><div><h1>Room overview</h1><p class="subheading">Current conditions from your room sensor.</p></div><span class="hardware">UNO + SCD41</span></div>
     <article class="condition-hero unknown" id="hero" aria-labelledby="overall-title">
@@ -43,9 +44,19 @@
     <div class="page-heading"><div><h1>Inside Indoor</h1><p class="subheading">Scroll to open the enclosure and explore the parts.</p></div></div>
     <div class="hardware-story"><div class="hardware-stage panel"><canvas id="case-view" role="img" aria-label="DST015 enclosure. Scrolling lifts the lid to reveal the electronics."></canvas><span id="case-message">Loading DST015 enclosure…</span></div><div class="hardware-details"><article class="panel"><h2>OLED screen</h2><p>The 128 × 64 OLED displays the CO₂, temperature and humidity sample. Its software I²C lines connect to A2 and A3.</p></article><article class="panel"><h2>SCD41 sensor</h2><p>Measures carbon dioxide, temperature and relative humidity. SDA connects to A4 and SCL to A5.</p></article><article class="panel"><h2>Lens</h2><p>Shown as a transparent layer in the enclosure illustration. Its exact placement and dimensions are schematic.</p></article><article class="panel"><h2>Arduino Uno R3</h2><p>Reads the sensor, updates the OLED and sends the same sample over USB to Indoor.</p></article></div></div></section>
   <section id="settings" class="page" hidden><div class="page-heading"><div><h1>Settings</h1><p class="subheading">Understand your connection and comfort targets.</p></div></div>
-    <article class="panel settings-panel"><h2>Your connection</h2><p id="connection-detail" class="muted">Waiting for the local service.</p><p>The Arduino sends one sample over USB approximately every five seconds.</p><form id="token-form"><label for="token">Bridge access token <span class="muted">· required for Wi-Fi access</span></label><div class="input-row"><input id="token" type="password" autocomplete="off" placeholder="Enter the token from your laptop"><button class="primary">Connect</button></div><p class="caption">Kept in memory for this tab only. Use the laptop’s local IP address to connect from your phone.</p></form></article>
+    <article class="panel settings-panel"><h2>Your connection</h2><p id="connection-detail" class="muted">Waiting for the local service.</p><p>The Arduino sends one sample over USB approximately every five seconds.</p><form id="token-form"><label for="token">Bridge access token <span class="muted">· required for Wi-Fi access</span></label><div class="input-row"><input id="token" type="password" autocomplete="off" placeholder="Enter the token from your laptop"><button class="primary">Connect</button></div><p class="caption">Manual tokens stay in memory for this tab. For automatic access, scan the QR code on your laptop. Paired sessions survive refresh and expire after 24 hours or a bridge restart.</p></form></article>
     <article class="panel settings-panel"><h2>What “good” means</h2><p class="muted">All three readings must be within these inclusive project ranges.</p><dl class="targets"><div><dt>Carbon dioxide</dt><dd>≤ 1,000 ppm</dd></div><div><dt>Temperature</dt><dd>20–26 °C</dd></div><div><dt>Relative humidity</dt><dd>30–60 %</dd></div></dl><p>Outside any range: <strong>Needs attention</strong>. Missing, invalid, or older than 7 seconds: <strong>Unknown</strong>.</p><p class="caption">This immediate assessment is separate from the desktop app’s sustained ventilation alert. These targets describe project comfort conditions, not all possible indoor pollutants.</p></article>
   </section>
+  <dialog id="pair-dialog" aria-labelledby="pair-title">
+    <div class="pair-heading"><h2 id="pair-title">Connect mobile device</h2><button type="button" class="pair-close" aria-label="Close">×</button></div>
+    <p>Scan with your phone camera.</p>
+    <canvas role="img" aria-label="Scan this QR code to connect" hidden></canvas>
+    <p class="pair-status" role="status" aria-live="polite"></p>
+    <p>Make sure both devices are connected to the same Wi-Fi network.</p>
+    <button type="button" class="pair-renew">Generate new QR code</button>
+    <details><summary>Connected devices</summary><div class="pair-devices"></div><button type="button" class="pair-revoke-all">Disconnect all</button></details>
+    <p class="pair-note">Use a trusted local network. HTTP is not encrypted.</p>
+  </dialog>
   <p class="notice" id="notice" role="status" hidden></p>
   <footer>Indoor · Room monitor</footer>
 </main>
