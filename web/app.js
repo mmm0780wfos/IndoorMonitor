@@ -12,7 +12,7 @@ async function api(path, body){
   const options={headers,cache:'no-store',signal:AbortSignal.timeout(5000)};
   if(body!==undefined){headers['Content-Type']='application/json';options.method='POST';options.body=JSON.stringify(body);}
   const response=await fetch('/api/'+path,options);
-  if(!response.ok){let message='The local service is unavailable.';try{message=(await response.json()).error||message;}catch{}throw new Error(message);}
+  if(!response.ok){if(response.status===401 && token && token===IndoorPairing.token()){IndoorPairing.clear();token='';}let message='The local service is unavailable.';try{message=(await response.json()).error||message;}catch{}throw new Error(message);}
   return response;
 }
 function render(){
@@ -99,8 +99,15 @@ async function history(){
 document.querySelectorAll('[data-page]').forEach(button=>button.onclick=()=>{document.querySelectorAll('.page').forEach(page=>page.hidden=page.id!==button.dataset.page);document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('selected',b===button);if(b===button)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(button.dataset.page==='history')history();window.scrollTo({top:0});});
 document.querySelectorAll('[data-metric]').forEach(button=>button.onclick=()=>{metric=button.dataset.metric;document.querySelectorAll('[data-metric]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));drawChart();});
 $('time-range').onchange=drawChart;$('refresh-history').onclick=history;
-$('token-form').onsubmit=async e=>{e.preventDefault();token=$('token').value.trim();await poll();notify(snapshot?'Connected to the bridge.':'Connection failed. Check the token and local service.');};
+$('token-form').onsubmit=async e=>{e.preventDefault();IndoorPairing.clear();token=$('token').value.trim();await poll();notify(snapshot?'Connected to the bridge.':'Connection failed. Check the token and local service.');};
 async function recording(path,body){busy=true;render();try{await api(path,body);await poll();notify(path.endsWith('start')?'Recording started.':'Recording saved. Find it in Recordings.');}catch(e){notify(e.message);}finally{busy=false;render();}}
 $('record-form').onsubmit=e=>{e.preventDefault();recording('sessions/start',{room:$('room').value,kind:$('kind').value});};$('stop-recording').onclick=()=>recording('sessions/finish',{});
 $('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
-render();(async function loop(){await poll();setTimeout(loop,2000);})();setInterval(render,1000);
+render();
+IndoorPairing.mount();
+(async function start(){
+  try { token=await IndoorPairing.initialize(); }
+  catch(error){notify(error.message);}
+  (async function loop(){await poll();setTimeout(loop,2000);})();
+  setInterval(render,1000);
+})();
